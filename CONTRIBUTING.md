@@ -2,6 +2,9 @@
 
 Thank you for improving this project.
 
+[Product requirements](docs/product-requirements.md) describe the demo's role,
+boundaries and success criteria.
+
 ## Platform Boundary
 
 Know the macOS/Ubuntu platform boundary before running validation. macOS is the
