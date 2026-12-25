@@ -16,6 +16,11 @@ promotes this section into a dated version heading before tagging.
   documented the review-gated Base-managed uninstall preview and verification
   commands.
 
+### Security
+
+- Refreshed demo-console development dependencies and the locked tooling graph
+  to clear current Vite, Vitest/mocker, undici, and parse5 advisories.
+
 ## [0.2.1] - 2026-10-10
 
 ### Changed
