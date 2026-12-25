@@ -10,6 +10,11 @@ and versions are tracked in the repo-root `VERSION` file.
 Changes after the latest published release belong here. The release workflow
 promotes this section into a dated version heading before tagging.
 
+### Added
+
+- Add a base-demo product requirements document and record the Base 1.11
+  documentation-link dispositions.
+
 ### Changed
 
 - Clarified that the demo's Python dependencies remain owned by uv and

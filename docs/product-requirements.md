@@ -1,9 +1,8 @@
 # base-demo Product Requirements
 
 Base product-intent reference: [Base PRD at `878f3a4f`](https://github.com/basefoundry/base/blob/878f3a4f074e80ef06d60e4e579966749a1e5373/docs/product-requirements.md).
-Ramesh records his Base PRD intent comparison and this document's subsequent
-acceptance on [#376](https://github.com/basefoundry/base-demo/issues/376), naming
-the Base PRD commit. PRD-D1 and PRD-D2 remain subject to that comparison.
+Acceptance of this document against that commit is tracked on
+[#376](https://github.com/basefoundry/base-demo/issues/376).
 
 ## The problem
 
@@ -21,8 +20,8 @@ records exactly which capabilities this demo demonstrates, omits or awaits.
 ## Who it is for and not for
 
 It is for developers evaluating the documented first-success paths, maintainers
-adopting a project manifest, and ecosystem contributors checking integration
-with the selected dependency inputs. The [three entry journeys](first-success.md)
+adopting a project manifest, and base-demo contributors validating issue-backed
+changes against the supported inputs. The [three entry journeys](first-success.md)
 provide prerequisites, completion checks and recovery guidance for those tasks.
 
 It is not a production application, a deployment platform, or certification of
@@ -57,18 +56,23 @@ how small and shallow this fixture remains.
 
 ## Non-goals
 
-- Stage 4's area redesign and full documentation reorganization, tracked by
-  [#372](https://github.com/basefoundry/base-demo/issues/372).
+- base-demo's own area redesign and full documentation reorganization,
+  deferred to Stage 4 by [Base's plan, Step 6](https://github.com/basefoundry/base/blob/878f3a4f074e80ef06d60e4e579966749a1e5373/docs/governance/IMPLEMENTATION-PLAN.md#step-6-bring-base-demo-into-lockstep).
+  [#372](https://github.com/basefoundry/base-demo/issues/372) is this
+  repository's Stage 4 adoption issue.
 - New demo behavior proposed through this document, or an exhaustive copy of
   upstream capabilities and tests.
 - Owning upstream runtime or orchestration implementation; responsibility
   boundaries follow [Base's project contract](https://github.com/basefoundry/base/blob/878f3a4f074e80ef06d60e4e579966749a1e5373/docs/product-requirements.md#project-contract).
 - A production service architecture, deployment credentials, or operational
   staging and production targets. Those environment files are modeled examples.
-- A full Linux interactive demo or native Windows support. This demo's current
-  [platform boundary](../README.md#platform-requirements) remains explicit;
-  [Base's platform scope](https://github.com/basefoundry/base/blob/878f3a4f074e80ef06d60e4e579966749a1e5373/docs/product-requirements.md#platform-scope)
-  is its separate upstream authority.
+- Claiming platform support beyond the demo's current
+  [platform boundary](../README.md#platform-requirements). Native Windows is
+  blocked upstream in the [capability matrix's native Windows row](base-capability-matrix.md#capability-matrix);
+  [#302](https://github.com/basefoundry/base-demo/issues/302) tracks its bounded
+  consumer example. Base's pinned PRD records the upstream
+  [platform scope](https://github.com/basefoundry/base/blob/878f3a4f074e80ef06d60e4e579966749a1e5373/docs/product-requirements.md#platform-scope)
+  at that commit.
 - Treating reference-only tools, optional infrastructure or future upstream
   contracts as baseline requirements. The [tooling test bed](tooling-testbed.md)
   and capability matrix record those distinctions.
@@ -85,11 +89,18 @@ how small and shallow this fixture remains.
    service inspection and lifecycle. Only `dev` is operational;
    [the environment design](representative-environment.md#environment-model)
    defines the modeled `staging` and `prod` configurations.
-4. **Workspace and trust fixtures:** peer-repository onboarding and handoff
+4. **Project walkthrough:** the [manifest](../base_manifest.yaml) declares
+   `demo.script` for the [walkthrough](representative-environment.md#main-demo-shape),
+   which exercises project and workspace commands and supports non-interactive
+   validation.
+5. **Workspace and trust fixtures:** peer-repository onboarding and handoff
    examples, selected workspace validation/recovery scenarios, and isolated
    trust/consent scenarios. The [workspace](workspace-scenarios.md) and
    [trust](trust-scenarios.md) guides identify exact inputs and assertion limits.
-5. **Validation and release evidence:** a repository validator, focused tests,
+6. **Tooling coexistence test bed:** the [tooling matrix](tooling-testbed.md#adapter-matrix)
+   distinguishes active baseline tools, optional task-runner wrappers, read-only
+   generated-environment reports and inactive reference examples.
+7. **Validation and release evidence:** a repository validator, focused tests,
    hosted platform lanes, supported dependency inputs and governed release
    artifacts. The [capability matrix](base-capability-matrix.md) and
    [release policy](release.md) distinguish scenario results from final release
