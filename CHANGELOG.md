@@ -31,6 +31,11 @@ promotes this section into a dated version heading before tagging.
   checksums and release/tag identity pass independent readback, then publish
   that verified release ID and require an immutable response (#388).
 
+- Reject failed or malformed Compose state inspection as service errors instead
+  of accepting its output as health or silently skipping an optional service.
+  Preserve successful stopped/unavailable optional-service behavior and report
+  bounded execution/decoding diagnostics without tracebacks (#370).
+
 ### Security
 
 - Refreshed demo-console development dependencies and the locked tooling graph

@@ -192,8 +192,12 @@ artifact verification before any separately authorized retry or completion.
 The immediate immutable response check does not replace final public tag,
 release, four-asset/checksum and clean-installer readback. Those remain owned by
 the release issue. For v0.3.0, use #387 and the bounded no-issue/PR-review-loop
-exception recorded in #383; no independent approval is invented and no
-technical, artifact, acceptance or bake gate is waived.
+exception recorded in #383. The maintainer also explicitly waived elapsed
+bake for this stabilization release and limited failed GitHub check retries to
+two, followed by an authorized bounded bypass recorded with the real check
+state. Queued checks are not failures; no cancellation, invented pass, rules
+change or known-defect concealment is authorized. Candidate identity, actual
+source/installer/BOM/artifact evidence and public readback remain required.
 
 The provenance helper can be dry-run against a local fixture with
 `bin/base-demo-release-provenance --repo PATH --main-ref REF vX.Y.Z COMMIT`.
