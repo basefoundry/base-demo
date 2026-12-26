@@ -49,3 +49,13 @@ basectl trust allow base-demo
 basectl test base-demo
 basectl build base-demo
 ```
+
+## Repository validation
+
+`tests/validate.sh` remains the public validation entrypoint. Its focused
+`tests/validate_catalog.py` helper reuses the runtime catalog schema and checks
+the required representative fixtures by structured name/field values, so JSON
+formatting or explanatory text does not become a second schema. Run
+`python3 tests/catalog_validation_test.py` for positive/negative catalog-layer
+checks; preserve the other release, provider, Compose and build gates when
+changing the orchestration script.
