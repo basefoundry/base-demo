@@ -54,6 +54,7 @@ required_files=(
   bin/base-demo-release-bom-row
   bin/base-demo-release-bom-check
   bin/base-demo-release-finalize
+  bin/base-demo-release-publish
   .release/release-bom.json
   bin/base_demo_environment.py
   services/catalog.json
@@ -136,6 +137,7 @@ required_files=(
   tests/demo_console_test.bats
   tests/validate_capability_matrix.py
   tests/release_test.bats
+  tests/release_publication_test.py
   .github/workflows/tests.yml
   .github/workflows/release.yml
   .github/workflows/issue-branch-policy.yml
@@ -167,6 +169,7 @@ if ! bats tests/release_test.bats; then
 fi
 
 python3 tests/release_bom_test.py || exit 1
+python3 tests/release_publication_test.py || exit 1
 python3 tests/dependency_inputs_test.py || exit 1
 python3 tests/scenario_harness_test.py || exit 1
 python3 tests/journeys_docs_test.py || exit 1
@@ -196,7 +199,7 @@ grep -Fq 'tags:' .github/workflows/release.yml || {
   exit 1
 }
 
-grep -Fq 'gh release create' .github/workflows/release.yml || {
+grep -Fq 'python3 "$GITHUB_WORKSPACE/bin/base-demo-release-publish"' .github/workflows/release.yml || {
   printf '.github/workflows/release.yml does not publish a GitHub Release.\n' >&2
   exit 1
 }
@@ -246,12 +249,12 @@ grep -Fq -- '--verify-dir "$RUNNER_TEMP/base-demo-release-assets"' .github/workf
   exit 1
 }
 
-grep -Fq '"$RUNNER_TEMP/base-demo-release-assets/install.sh"' .github/workflows/release.yml || {
+grep -Fq -- '--assets "$RUNNER_TEMP/base-demo-release-assets"' .github/workflows/release.yml || {
   printf '.github/workflows/release.yml does not publish the finalized installer artifact.\n' >&2
   exit 1
 }
 
-grep -Fq '"$RUNNER_TEMP/base-demo-release-assets/release-bom.sha256"' .github/workflows/release.yml || {
+grep -Fq '"release-bom.sha256"' bin/base-demo-release-publish || {
   printf '.github/workflows/release.yml does not publish the finalized BOM checksum.\n' >&2
   exit 1
 }

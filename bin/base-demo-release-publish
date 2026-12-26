@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Publish only after uploaded draft bytes match the preverified release assets.
+
+Internal tag-workflow step: identity, provenance, exact-commit compatibility and
+strict finalized-BOM verification must already have passed in the calling job.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+NAMES = ("release-bom.json", "release-bom.sha256", "install.sh", "install.sh.sha256")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def gh(*arguments):
+    return subprocess.run(
+        ["gh", *map(str, arguments)], check=True, capture_output=True
+    ).stdout
+
+
+def api(endpoint, *arguments):
+    value = json.loads(gh("api", endpoint, *arguments))
+    require(isinstance(value, dict), "GitHub returned an invalid object")
+    return value
+
+
+def verify_checksums(payloads):
+    for name, sidecar in (
+        ("release-bom.json", "release-bom.sha256"),
+        ("install.sh", "install.sh.sha256"),
+    ):
+        digest = hashlib.sha256(payloads[name]).hexdigest()
+        expected = f"{digest}  {name}\n".encode()
+        require(payloads[sidecar] == expected, f"invalid checksum sidecar: {name}")
+
+
+def release_identity(document, tag, published=False):
+    require(
+        type(document.get("id")) is int and document["id"] > 0, "invalid release ID"
+    )
+    require(document.get("tag_name") == tag, "release tag identity differs")
+    require(
+        document.get("draft") is (not published),
+        "release must remain a draft before publication",
+    )
+    require(document.get("prerelease") is False, "release must not be a prerelease")
+    require(
+        document.get("immutable") is published,
+        "release immutable state differs from publication state",
+    )
+    if not published:
+        require(
+            document.get("published_at") is None, "draft already has a publication time"
+        )
+    return document["id"]
+
+
+def snapshot(document, tag, payloads, published=False):
+    release_identity(document, tag, published)
+    assets = document.get("assets")
+    require(
+        isinstance(assets, list) and len(assets) == len(NAMES),
+        "draft must contain exactly four assets",
+    )
+    require(all(isinstance(row, dict) for row in assets), "invalid asset metadata")
+    require(
+        all(isinstance(row.get("name"), str) for row in assets), "invalid asset name"
+    )
+    require(
+        sorted(row["name"] for row in assets) == sorted(NAMES),
+        "canonical asset names differ",
+    )
+    rows = []
+    for row in assets:
+        require(type(row.get("id")) is int and row["id"] > 0, "invalid asset ID")
+        require(row.get("state") == "uploaded", "asset upload is incomplete")
+        require(
+            type(row.get("size")) is int and row["size"] == len(payloads[row["name"]]),
+            "asset size differs",
+        )
+        rows.append((row["name"], row["id"], row["size"], row.get("updated_at")))
+    require(len({row[1] for row in rows}) == len(NAMES), "duplicate asset ID")
+    return document["id"], sorted(rows)
+
+
+def verify_remote_tag(endpoint, tag, commit):
+    tag_ref = api(f"{endpoint}/git/ref/tags/{tag}")
+    require(tag_ref.get("ref") == f"refs/tags/{tag}", "remote tag ref identity differs")
+    tag_object = tag_ref.get("object", {})
+    require(
+        isinstance(tag_object, dict)
+        and tag_object.get("type") == "tag"
+        and isinstance(tag_object.get("sha"), str)
+        and re.fullmatch(r"[0-9a-f]{40}", tag_object["sha"]),
+        "remote tag must be annotated",
+    )
+    annotated = api(f"{endpoint}/git/tags/{tag_object['sha']}")
+    target = annotated.get("object", {})
+    require(
+        annotated.get("tag") == tag
+        and isinstance(target, dict)
+        and target.get("type") == "commit"
+        and target.get("sha") == commit,
+        "remote annotated tag target differs from the preverified commit",
+    )
+    return tag_object["sha"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--tag", required=True)
+    parser.add_argument("--commit", required=True)
+    parser.add_argument("--assets", type=Path, required=True)
+    parser.add_argument("--notes", type=Path, required=True)
+    args = parser.parse_args()
+    require(
+        re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo),
+        "invalid repository",
+    )
+    require(
+        re.fullmatch(
+            r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", args.tag
+        ),
+        "invalid stable tag",
+    )
+    require(
+        re.fullmatch(r"[0-9a-f]{40}", args.commit),
+        "commit must be a full lowercase SHA",
+    )
+    require(
+        sorted(path.name for path in args.assets.iterdir()) == sorted(NAMES),
+        "local assets must be exactly the canonical four files",
+    )
+    require(
+        all(
+            (args.assets / name).is_file() and not (args.assets / name).is_symlink()
+            for name in NAMES
+        ),
+        "local assets must be regular files",
+    )
+    payloads = {name: (args.assets / name).read_bytes() for name in NAMES}
+    verify_checksums(payloads)
+    bom = json.loads(payloads["release-bom.json"])
+    require(isinstance(bom, dict), "invalid BOM object")
+    release = bom.get("release", {})
+    require(
+        isinstance(release, dict)
+        and release.get("repository") == args.repo
+        and release.get("tag") == args.tag
+        and release.get("version") == args.tag[1:]
+        and release.get("commit") == args.commit,
+        "preverified BOM release identity differs",
+    )
+    require(
+        args.notes.is_file() and args.notes.read_text().strip(),
+        "release notes are empty",
+    )
+    endpoint = f"repos/{args.repo}"
+
+    # Verify first: REST creation must never synthesize an absent/moved tag.
+    original_tag = verify_remote_tag(endpoint, args.tag, args.commit)
+    created = api(
+        f"{endpoint}/releases",
+        "--method",
+        "POST",
+        "-f",
+        f"tag_name={args.tag}",
+        "-f",
+        f"target_commitish={args.commit}",
+        "-f",
+        f"name=base-demo {args.tag}",
+        "-F",
+        f"body=@{args.notes}",
+        "-F",
+        "draft=true",
+        "-F",
+        "prerelease=false",
+    )
+    release_id = release_identity(created, args.tag)
+    print(f"created mutable draft release ID {release_id} for {args.tag}", flush=True)
+    # Creation conflicts are errors. Never replace an existing release or asset.
+    uploaded_ids = {}
+    for name in NAMES:
+        url = f"https://uploads.github.com/{endpoint}/releases/{release_id}/assets?name={name}"
+        row = api(
+            url,
+            "--method",
+            "POST",
+            "-H",
+            "Content-Type: application/octet-stream",
+            "--input",
+            args.assets / name,
+        )
+        require(
+            row.get("name") == name
+            and row.get("state") == "uploaded"
+            and type(row.get("id")) is int
+            and row["id"] > 0
+            and row.get("size") == len(payloads[name]),
+            "upload response identity differs",
+        )
+        uploaded_ids[name] = row["id"]
+    before = api(f"{endpoint}/releases/{release_id}")
+    identity = snapshot(before, args.tag, payloads)
+    require(
+        {row["name"]: row["id"] for row in before["assets"]} == uploaded_ids,
+        "draft asset IDs differ from upload responses",
+    )
+    received = {}
+    for row in before["assets"]:
+        received[row["name"]] = gh(
+            "api",
+            f"{endpoint}/releases/assets/{row['id']}",
+            "-H",
+            "Accept: application/octet-stream",
+        )
+    require(
+        received == payloads, "uploaded draft bytes differ from the preverified assets"
+    )
+    verify_checksums(received)
+    after = api(f"{endpoint}/releases/{release_id}")
+    require(
+        snapshot(after, args.tag, payloads) == identity,
+        "draft release or asset identity changed during readback",
+    )
+    require(
+        verify_remote_tag(endpoint, args.tag, args.commit) == original_tag,
+        "annotated tag identity changed during draft verification",
+    )
+    print(f"uploaded draft assets verified for {args.tag} at {args.commit}", flush=True)
+    # Publish the stable numeric draft ID already inspected, not a new lookup.
+    published = api(
+        f"{endpoint}/releases/{identity[0]}", "--method", "PATCH", "-F", "draft=false"
+    )
+    require(
+        snapshot(published, args.tag, payloads, published=True) == identity,
+        "published release or asset identity differs",
+    )
+    print(
+        f"published immutable release {args.tag}; final public installer/readback gates remain"
+    )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(f"release publication check: {error}", file=sys.stderr)
+        # Failed drafts/publications are retained. No deletion, retry or retag.
+        raise SystemExit(1) from error

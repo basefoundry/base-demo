@@ -32,6 +32,10 @@ promotes this section into a dated version heading before tagging.
   reject dirty or mismatched release peers without switching them (#323).
   The historical v0.2.1 installer remains unchanged.
 
+- Keep release assets on an explicit mutable draft until uploaded bytes,
+  checksums and release/tag identity pass independent readback, then publish
+  that verified release ID and require an immutable response (#388).
+
 - Reject failed or malformed Compose state inspection as service errors instead
   of accepting its output as health or silently skipping an optional service.
   Preserve successful stopped/unavailable optional-service behavior and report
