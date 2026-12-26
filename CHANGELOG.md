@@ -17,6 +17,10 @@ promotes this section into a dated version heading before tagging.
 
 ### Changed
 
+- Document exact npm 11.6.0 lockfile generation followed by the unchanged
+  npm 10.9.4 consumer's installation, audits, tests and build; distinguish
+  lockfile format version from the generator identity (#380).
+
 - Clarified that the demo's Python dependencies remain owned by uv and
   documented the review-gated Base-managed uninstall preview and verification
   commands.
