@@ -39,6 +39,13 @@ class CheckResult(NamedTuple):
     ok: bool
     label: str
     detail: str
+    error: bool = False
+
+
+class ComposeInspectionResult(NamedTuple):
+    exit_code: int
+    services: set[str]
+    detail: str | None = None
 
 
 class ProcessIdentity(NamedTuple):
@@ -446,29 +453,26 @@ def compose_state_service_name(service: dict[str, Any]) -> str | None:
     return None
 
 
-def compose_service_has_state(
-    service: dict[str, Any], root: Path, compose_project: str
-) -> bool:
-    service_name = compose_state_service_name(service)
-    if service_name is None or shutil.which("docker") is None:
-        return False
-    command = compose_command(root, compose_project, ["ps", "--services", "--all"])
-    result = subprocess.run(command, check=False, capture_output=True, text=True)
-    if result.returncode != 0:
-        return False
-    return service_name in set(result.stdout.splitlines())
-
-
-def service_has_start_state(
+def check_service_start_state(
     service: dict[str, Any],
     root: Path,
     compose_project: str,
     process_state: dict[str, Any] | None,
-) -> bool:
+) -> CheckResult:
     lifecycle = service.get("lifecycle") or {}
     if lifecycle.get("type") == "process":
-        return inspect_process_state(service, process_state).kind == "running"
-    return compose_service_has_state(service, root, compose_project)
+        running = inspect_process_state(service, process_state).kind == "running"
+        return CheckResult(running, "process", "process")
+    service_name = compose_state_service_name(service)
+    label = f"compose:{service_name}"
+    if service_name is None or shutil.which("docker") is None:
+        return CheckResult(False, label, label)
+    inspection = inspect_compose_services(
+        root, compose_project, ["ps", "--services", "--all"]
+    )
+    if inspection.exit_code != SUCCESS:
+        return CheckResult(False, label, f"{label} ({inspection.detail})", error=True)
+    return CheckResult(service_name in inspection.services, label, label)
 
 
 def compose_command(root: Path, compose_project: str, args: list[str]) -> list[str]:
@@ -510,28 +514,51 @@ def build_lifecycle_plan(services: list[dict[str, Any]], root: Path) -> Lifecycl
     return LifecyclePlan(compose_names, process_entries)
 
 
+def inspect_compose_services(
+    root: Path, compose_project: str, args: list[str]
+) -> ComposeInspectionResult:
+    command = compose_command(root, compose_project, args)
+    try:
+        result = subprocess.run(command, check=False, capture_output=True, text=True)
+    except UnicodeError:
+        return ComposeInspectionResult(
+            FAILURE, set(), "Compose state inspection returned undecodable output"
+        )
+    except OSError as exc:
+        detail = " ".join(str(exc).split())[:240]
+        return ComposeInspectionResult(
+            FAILURE, set(), f"Compose state inspection failed: {detail}"
+        )
+    if result.returncode != 0:
+        detail = " ".join(result.stderr.split())[:240]
+        suffix = f": {detail}" if detail else ""
+        return ComposeInspectionResult(
+            result.returncode,
+            set(),
+            f"Compose state inspection exited {result.returncode}{suffix}",
+        )
+    services = set(result.stdout.splitlines())
+    if any(
+        re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", name) is None
+        for name in services
+    ):
+        return ComposeInspectionResult(
+            FAILURE, set(), "Compose state inspection returned malformed service names"
+        )
+    return ComposeInspectionResult(SUCCESS, services)
+
+
 def compose_running_services(
     root: Path, compose_project: str
 ) -> tuple[int, set[str]]:
     if os.environ.get("BASE_DEMO_SERVICES_DRY_RUN") == "1":
         return SUCCESS, set()
-    command = compose_command(
+    inspection = inspect_compose_services(
         root, compose_project, ["ps", "--services", "--status", "running"]
     )
-    try:
-        result = subprocess.run(command, check=False, capture_output=True, text=True)
-    except OSError as exc:
-        print(f"ERROR: Compose state inspection failed: {exc}", file=sys.stderr)
-        return FAILURE, set()
-    if result.returncode != 0:
-        detail = result.stderr.strip()
-        suffix = f": {detail}" if detail else ""
-        print(
-            f"ERROR: Compose state inspection exited {result.returncode}{suffix}",
-            file=sys.stderr,
-        )
-        return result.returncode, set()
-    return SUCCESS, set(result.stdout.splitlines())
+    if inspection.detail is not None:
+        print(f"ERROR: {inspection.detail}", file=sys.stderr)
+    return inspection.exit_code, inspection.services
 
 
 def report_lifecycle_failure(action: str, stage: str, exit_code: int) -> None:
@@ -770,12 +797,12 @@ def check_service(
         label = f"compose:{service_name}"
         if shutil.which("docker") is None:
             return CheckResult(False, label, f"{label} unavailable")
-        command = compose_command(
+        inspection = inspect_compose_services(
             root, compose_project, ["ps", "--services", "--status", "running"]
         )
-        result = subprocess.run(command, check=False, capture_output=True, text=True)
-        running = set(result.stdout.splitlines())
-        return CheckResult(service_name in running, label, label)
+        if inspection.exit_code != SUCCESS:
+            return CheckResult(False, label, f"{label} ({inspection.detail})", error=True)
+        return CheckResult(service_name in inspection.services, label, label)
 
     if check_type == "command":
         command = check.get("command")
@@ -797,16 +824,25 @@ def service_rows(
         check_result = check_service(service, root, compose_project)
         if check_result.ok:
             state = "healthy"
+        elif check_result.error:
+            state = "error"
         elif service.get("required", False):
             state = "unhealthy"
         elif (service.get("lifecycle") or {}).get("type") == "process" and inspect_process_state(
             service, process_state
         ).kind == "mismatch":
             state = "error"
-        elif service_has_start_state(service, root, compose_project, process_state):
-            state = "error"
         else:
-            state = "stopped"
+            start_state = check_service_start_state(
+                service, root, compose_project, process_state
+            )
+            if start_state.error:
+                check_result = start_state
+                state = "error"
+            else:
+                state = "error" if start_state.ok else "stopped"
+        if check_result.error:
+            print(f"ERROR: {check_result.detail}", file=sys.stderr)
         since = "-"
         if process_state and inspect_process_state(service, process_state).kind in {"running", "mismatch"}:
             started_at = process_state.get("started_at")
