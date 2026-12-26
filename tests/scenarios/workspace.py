@@ -70,7 +70,7 @@ def assert_preflight(payload, repository, issue):
     assert report["status"] == "skipped"
     assert report["preflight"] == [issue]
     assert report["fatal"]
-    assert payload["counts"] == {"planned": 0, "updated": 0, "unchanged": 0, "skipped": 1, "failed": 1}
+    assert payload["counts"] == {"planned": 0, "updated": 0, "unchanged": 0, "skipped": 0, "blocked": 1, "failed": 0}, payload["counts"]
 
 
 def main():
@@ -218,19 +218,24 @@ def main():
                                           "--format", "json", expected=expected).stdout)
 
         result = tests("healthy")
-        assert result["counts"] == {"passed": 1, "failed": 0, "skipped": 0}
+        assert result["counts"] == {"passed": 1, "failed": 0, "blocked": 0, "not_run": 0, "skipped": 0}
         assert result["projects"][0]["path"] == str(roots["healthy"])
         assert (roots["healthy"] / "tested").read_text() == "tested\n"
         assert len(list(fixture.root.rglob("tested"))) == 1
         (roots["healthy"] / "tested").unlink()
         result = tests("failing,untrusted,no-test", expected=1)
-        assert result["counts"] == {"passed": 0, "failed": 2, "skipped": 1}
+        assert result["schema_version"] == 2 and not result["execution_started"]
+        assert not (roots["failing"] / "tested").exists()
+        assert result["counts"] == {"passed": 0, "failed": 0, "blocked": 1, "not_run": 1, "skipped": 1}
         assert not (roots["untrusted"] / "tested").exists()
         result = tests("failing,healthy", fail_fast=True, expected=1)
-        assert result["counts"] == {"passed": 0, "failed": 1, "skipped": 1}
+        assert result["counts"] == {"passed": 0, "failed": 1, "blocked": 0, "not_run": 1, "skipped": 0}
         assert not (roots["healthy"] / "tested").exists()
+        failing_before = (roots["failing"] / "tested").read_bytes()
         result = tests(expected=1)
-        assert result["counts"] == {"passed": 1, "failed": 3, "skipped": 1}
+        assert not result["execution_started"]
+        assert (roots["failing"] / "tested").read_bytes() == failing_before
+        assert result["counts"] == {"passed": 0, "failed": 1, "blocked": 1, "not_run": 2, "skipped": 1}
         assert not (roots["undeclared"] / "tested").exists()
         assert not (other / "tested").exists()
         print("PASS: selected execution, failure, untrusted denial, skip, fail-fast and missing-required aggregate exit")
