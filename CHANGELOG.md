@@ -27,6 +27,11 @@ promotes this section into a dated version heading before tagging.
 
 ### Fixed
 
+- Prepare and verify the supported base-bash-libs peer before invoking Base
+  setup from the release installer; preserve existing developer checkouts and
+  reject dirty or mismatched release peers without switching them (#323).
+  The historical v0.2.1 installer remains unchanged.
+
 - Keep release assets on an explicit mutable draft until uploaded bytes,
   checksums and release/tag identity pass independent readback, then publish
   that verified release ID and require an immutable response (#388).
