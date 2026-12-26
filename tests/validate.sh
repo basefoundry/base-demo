@@ -135,6 +135,8 @@ required_files=(
   tests/native_services_test.bats
   tests/demo_console_test.bats
   tests/validate_capability_matrix.py
+  tests/validate_catalog.py
+  tests/catalog_validation_test.py
   tests/release_test.bats
   .github/workflows/tests.yml
   .github/workflows/release.yml
@@ -168,6 +170,7 @@ fi
 
 python3 tests/release_bom_test.py || exit 1
 python3 tests/dependency_inputs_test.py || exit 1
+python3 tests/catalog_validation_test.py || exit 1
 python3 tests/scenario_harness_test.py || exit 1
 python3 tests/journeys_docs_test.py || exit 1
 
@@ -610,52 +613,14 @@ grep -Fq 'script: ./demo/demo.sh' base_manifest.yaml || {
   exit 1
 }
 
-grep -Fq '"name": "project-baseline"' services/catalog.json || {
-  printf 'services/catalog.json does not declare the project-baseline entry.\n' >&2
-  exit 1
-}
-
-python3 - "$PWD/services/catalog.json" <<'PY'
-import json
-import sys
-
-catalog_path = sys.argv[1]
-with open(catalog_path, encoding="utf-8") as handle:
-    catalog = json.load(handle)
-
-services = catalog.get("services", [])
-baseline = next((service for service in services if service.get("name") == "project-baseline"), None)
-if baseline is None:
-    raise SystemExit("services/catalog.json does not declare project-baseline.")
-if baseline.get("required") is not True:
-    raise SystemExit("project-baseline must remain required: true.")
-
-missing_health_url = [
-    service.get("name", "<unnamed>")
-    for service in services
-    if service.get("check", {}).get("type") == "http" and not service.get("health_url")
-]
-if missing_health_url:
-    raise SystemExit(
-        "HTTP service checks must declare health_url: " + ", ".join(missing_health_url)
-    )
-PY
+python3 tests/validate_catalog.py || exit 1
 
 for service in postgres mysql redis; do
-  grep -Fq "\"name\": \"$service\"" services/catalog.json || {
-    printf 'services/catalog.json does not declare %s.\n' "$service" >&2
-    exit 1
-  }
   grep -Fq "  $service:" infra/compose.yaml || {
     printf 'infra/compose.yaml does not declare %s.\n' "$service" >&2
     exit 1
   }
 done
-
-grep -Fq '"name": "go-api"' services/catalog.json || {
-  printf 'services/catalog.json does not declare go-api.\n' >&2
-  exit 1
-}
 
 grep -Fq '  go-api:' infra/compose.yaml || {
   printf 'infra/compose.yaml does not declare go-api.\n' >&2
@@ -703,24 +668,7 @@ else
   printf 'Skipping go-api tests because go is not available.\n'
 fi
 
-grep -Fq '"name": "python-api"' services/catalog.json || {
-  printf 'services/catalog.json does not declare python-api.\n' >&2
-  exit 1
-}
-
-grep -Fq '"port": 8020' services/catalog.json || {
-  printf 'services/catalog.json does not declare python-api port 8020.\n' >&2
-  exit 1
-}
-
 services/python-api/test.sh || exit 1
-
-for service in java-gradle-api java-maven-api; do
-  grep -Fq "\"name\": \"$service\"" services/catalog.json || {
-    printf 'services/catalog.json does not declare %s.\n' "$service" >&2
-    exit 1
-  }
-done
 
 if [[ "$full_validation" == "1" ]]; then
   : # The strict prerequisite check above owns the full-lane toolchain gate.
@@ -749,13 +697,6 @@ else
   printf 'Skipping live API smoke tests because go or javac is not available.\n'
 fi
 
-for service in c-service cpp-service; do
-  grep -Fq "\"name\": \"$service\"" services/catalog.json || {
-    printf 'services/catalog.json does not declare %s.\n' "$service" >&2
-    exit 1
-  }
-done
-
 if command -v make >/dev/null 2>&1 && command -v cc >/dev/null 2>&1 && command -v c++ >/dev/null 2>&1; then
   services/c-service/build.sh || exit 1
   services/c-service/test.sh || exit 1
@@ -764,16 +705,6 @@ if command -v make >/dev/null 2>&1 && command -v cc >/dev/null 2>&1 && command -
 else
   printf 'Skipping native service builds because make, cc, or c++ is not available.\n'
 fi
-
-grep -Fq '"name": "demo-console"' services/catalog.json || {
-  printf 'services/catalog.json does not declare demo-console.\n' >&2
-  exit 1
-}
-
-grep -Fq '"runtime": "react-vite"' services/catalog.json || {
-  printf 'services/catalog.json does not declare demo-console runtime react-vite.\n' >&2
-  exit 1
-}
 
 python3 - <<'PY' || exit 1
 import json

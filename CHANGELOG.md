@@ -17,6 +17,9 @@ promotes this section into a dated version heading before tagging.
 
 ### Changed
 
+- Extract baseline catalog checks into a focused helper that reuses the runtime
+  schema and validates named fixtures independently of JSON formatting (#301).
+
 - Document exact npm 11.6.0 lockfile generation followed by the unchanged
   npm 10.9.4 consumer's installation, audits, tests and build; distinguish
   lockfile format version from the generator identity (#380).
