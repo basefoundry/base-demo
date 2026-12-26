@@ -609,7 +609,12 @@ Postgres, MySQL, Redis, and the Dockerized Go API are declared through
 `infra/compose.yaml`; the Python API is managed as a local process by the same
 `services` command, as are the Java Gradle, Java Maven, C, C++, and React/Vite
 console services. They are representative dependencies and services, and they
-are optional in `services check` until started.
+are optional in `services check` until started. A successful Compose inspection
+with no matching running or stopped entry keeps an optional service stopped;
+missing Docker remains explicitly unavailable and does not fail an optional
+never-started entry. If Docker is present but inspection fails, cannot execute,
+or returns malformed output, `status` reports an error and `check` fails even
+for an optional service. Output from a failed inspection never proves health.
 
 Compose publishes every development port on `127.0.0.1`; it does not expose
 these fixtures to the LAN. The checked-in Postgres and MySQL passwords and the

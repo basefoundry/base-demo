@@ -519,7 +519,10 @@ PY
 }
 
 @test "services check passes for healthy required entries" {
-  run env BASE_DEMO_SERVICES_STATE_DIR="$TEST_TMPDIR/state" "$TEST_ROOT/bin/base-demo-services" check
+  local fake_bin="$TEST_TMPDIR/bin"
+  write_inspection_fake_docker "$fake_bin"
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=empty \
+    BASE_DEMO_SERVICES_STATE_DIR="$TEST_TMPDIR/state" "$TEST_ROOT/bin/base-demo-services" check
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"project-baseline ok"* ]]
@@ -1096,4 +1099,177 @@ PY
   sleep 5
   [ ! -e "$detached_marker" ]
   [ ! -e "$inherited_marker" ]
+}
+
+
+write_compose_inspection_catalog() {
+  local catalog="$1"
+  local required="$2"
+  cat > "$catalog" <<EOF
+{"services": [{"name": "db", "kind": "service", "runtime": "compose", "required": $required, "compose_service": "db", "check": {"type": "compose", "service": "db"}}]}
+EOF
+}
+
+write_inspection_fake_docker() {
+  local bin_dir="$1"
+  mkdir -p "$bin_dir"
+  cat > "$bin_dir/docker" <<'PYTHON'
+#!/usr/bin/env python3
+import os
+import sys
+
+mode = os.environ["FAKE_COMPOSE_INSPECTION"]
+if "--all" in sys.argv:
+    if mode == "all-failure":
+        print("db")
+        print("daemon unavailable", file=sys.stderr)
+        raise SystemExit(9)
+    if mode in {"running", "stopped"}:
+        print("db")
+elif mode in {"failure", "long-failure"}:
+    print("db")
+    print("daemon unavailable" + ("x" * 10000 if mode == "long-failure" else ""), file=sys.stderr)
+    raise SystemExit(7)
+elif mode == "invalid-bytes":
+    sys.stdout.buffer.write(b"\xff\n")
+elif mode == "malformed":
+    print("db")
+    print("not a service")
+elif mode == "running":
+    print("db")
+PYTHON
+  chmod +x "$bin_dir/docker"
+}
+
+@test "services rejects failed Compose inspection even when stdout names a service" {
+  local catalog="$TEST_TMPDIR/catalog.json"
+  local fake_bin="$TEST_TMPDIR/bin"
+  local required
+  write_inspection_fake_docker "$fake_bin"
+  for required in true false; do
+    write_compose_inspection_catalog "$catalog" "$required"
+    run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=failure \
+      "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"db error compose:db"* ]]
+    [[ "$output" == *"inspection exited 7"*"daemon unavailable"* ]]
+    [[ "$output" != *"db ok"* ]]
+    [[ "$output" != *"Traceback"* ]]
+
+    run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=failure \
+      "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" status
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"db"*"error"* ]]
+    [[ "$output" != *"healthy"* ]]
+  done
+}
+
+@test "services preserves successful running and empty Compose inspection behavior" {
+  local catalog="$TEST_TMPDIR/catalog.json"
+  local fake_bin="$TEST_TMPDIR/bin"
+  write_inspection_fake_docker "$fake_bin"
+  write_compose_inspection_catalog "$catalog" true
+
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=running \
+    "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"db ok"* ]]
+
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=empty \
+    "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"db fail compose:db"* ]]
+
+  write_compose_inspection_catalog "$catalog" false
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=empty \
+    "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"db skip optional compose:db"* ]]
+
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=stopped \
+    "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"db error compose:db"* ]]
+}
+
+@test "services isolates malformed Compose output and execution failures" {
+  local catalog="$TEST_TMPDIR/catalog.json"
+  local fake_bin="$TEST_TMPDIR/bin"
+  local mode
+  write_compose_inspection_catalog "$catalog" false
+  write_inspection_fake_docker "$fake_bin"
+  for mode in invalid-bytes malformed; do
+    run env PATH="$fake_bin:$PATH" PYTHONUTF8=1 FAKE_COMPOSE_INSPECTION="$mode" \
+      "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"db error compose:db"* ]]
+    [[ "$output" == *"Compose state inspection"* ]]
+    [[ "$output" != *"Traceback"* ]]
+    [[ "$output" != *"UnicodeDecodeError"* ]]
+
+    run env PATH="$fake_bin:$PATH" PYTHONUTF8=1 FAKE_COMPOSE_INSPECTION="$mode" \
+      "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" status
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"db"*"error"* ]]
+    [[ "$output" != *"Traceback"* ]]
+  done
+
+  printf 'exit 0\n' > "$fake_bin/docker"
+  ln -s "$(command -v python3)" "$fake_bin/python3"
+  run env PATH="$fake_bin" "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"db error compose:db"* ]]
+  [[ "$output" == *"Compose state inspection failed"* ]]
+  [[ "$output" != *"Traceback"* ]]
+}
+
+@test "services distinguishes failed Compose all-state inspection from an optional stop" {
+  local catalog="$TEST_TMPDIR/catalog.json"
+  local fake_bin="$TEST_TMPDIR/bin"
+  write_compose_inspection_catalog "$catalog" false
+  write_inspection_fake_docker "$fake_bin"
+
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=all-failure \
+    "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"db error compose:db"* ]]
+  [[ "$output" == *"inspection exited 9"* ]]
+
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=all-failure \
+    "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"db"*"error"* ]]
+  [[ "$output" != *"stopped"* ]]
+}
+
+@test "services reports unavailable Docker without failing optional never-started entries" {
+  local catalog="$TEST_TMPDIR/catalog.json"
+  local fake_bin="$TEST_TMPDIR/without-docker"
+  mkdir -p "$fake_bin"
+  ln -s "$(command -v python3)" "$fake_bin/python3"
+  write_compose_inspection_catalog "$catalog" true
+
+  run env PATH="$fake_bin" "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"db fail compose:db unavailable"* ]]
+  [[ "$output" != *"Traceback"* ]]
+
+  write_compose_inspection_catalog "$catalog" false
+  run env PATH="$fake_bin" "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"db skip optional compose:db unavailable"* ]]
+}
+
+
+@test "services bounds Compose inspection diagnostics" {
+  local catalog="$TEST_TMPDIR/catalog.json"
+  local fake_bin="$TEST_TMPDIR/bin"
+  write_compose_inspection_catalog "$catalog" true
+  write_inspection_fake_docker "$fake_bin"
+
+  run env PATH="$fake_bin:$PATH" FAKE_COMPOSE_INSPECTION=long-failure \
+    "$TEST_ROOT/bin/base-demo-services" --catalog "$catalog" check
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"inspection exited 7"*"daemon unavailable"* ]]
+  [ "${#output}" -lt 1000 ]
 }
