@@ -61,7 +61,7 @@ def main() -> int:
     current_base = supported["components"]["base"]["version"]
     required_markers = (
         f"Current Base release: `{current_base}`",
-        "Planned Base release: `1.11.0`",
+        "Planned Base release: none selected.",
         "## Capability matrix",
         "## Release review checklist",
         "stale",

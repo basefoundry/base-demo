@@ -2,8 +2,8 @@
   "schema_version": 1,
   "components": {
     "base": {
-      "version": "1.10.5",
-      "commit": "4036bdb704fcf2e3845e588f55a606f1db4e5eaf",
+      "version": "1.11.0",
+      "commit": "1128f767332b87167e9381daf91a48b671372573",
       "installer_sha256": "94840a0e37b993065781fac3efa86ed692f974917d57a77170dae29efff539ca"
     },
     "base-cli": {

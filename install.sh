@@ -14,8 +14,8 @@ BASE_BASH_LIBS_CHECKOUT_DIR="${BASE_BASH_LIBS_CHECKOUT_DIR:-$WORKSPACE_DIR/base-
 BASE_BASH_LIBS_REPO_URL="${BASE_BASH_LIBS_REPO_URL:-https://github.com/basefoundry/base-bash-libs.git}"
 BASE_BASH_LIBS_RELEASE_REF="${BASE_BASH_LIBS_RELEASE_REF:-v2.2.2}"
 BASE_BASH_LIBS_RELEASE_COMMIT="${BASE_BASH_LIBS_RELEASE_COMMIT:-1333c0e7e4c3004663cda635e04965cb9d76511d}"
-BASE_RELEASE_REF="${BASE_RELEASE_REF:-v1.10.5}"
-BASE_RELEASE_COMMIT="${BASE_RELEASE_COMMIT:-4036bdb704fcf2e3845e588f55a606f1db4e5eaf}"
+BASE_RELEASE_REF="${BASE_RELEASE_REF:-v1.11.0}"
+BASE_RELEASE_COMMIT="${BASE_RELEASE_COMMIT:-1128f767332b87167e9381daf91a48b671372573}"
 BASE_INSTALL_URL="${BASE_INSTALL_URL:-https://raw.githubusercontent.com/basefoundry/base/${BASE_RELEASE_REF}/install.sh}"
 # The empty-value form is intentional: an explicit empty checksum must not
 # silently restore the release checksum and bypass the release-mode guard.

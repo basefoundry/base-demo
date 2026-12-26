@@ -24,9 +24,9 @@
     },
     {
       "repository": "basefoundry/base",
-      "version": "1.10.5",
-      "tag": "v1.10.5",
-      "commit": "4036bdb704fcf2e3845e588f55a606f1db4e5eaf",
+      "version": "1.11.0",
+      "tag": "v1.11.0",
+      "commit": "1128f767332b87167e9381daf91a48b671372573",
       "source_mode": "release",
       "api_schema_version": "manifest-1",
       "platforms": [
