@@ -125,6 +125,8 @@ resolve_release_commit() {
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"$TEST_TAG"* ]]
+  # Python deliberately checks literal Bash parameter syntax in the installer.
+  # shellcheck disable=SC2016
   run python3 -c '
 import json
 import sys
@@ -137,7 +139,12 @@ rows = [
     if row["repository"] == "basefoundry/base-demo"
 ]
 assert len(rows) == 1 and rows[0]["commit"] == sys.argv[2]
-' "$output_dir/release-bom.json" "$target_commit"
+from pathlib import Path
+installer = Path(sys.argv[3]).read_text()
+library = next(row for row in document["components"] if row["repository"] == "basefoundry/base-bash-libs")
+assert "BASE_BASH_LIBS_RELEASE_REF=\"${BASE_BASH_LIBS_RELEASE_REF:-v" + library["version"] + "}\"" in installer
+assert "BASE_BASH_LIBS_RELEASE_COMMIT=\"${BASE_BASH_LIBS_RELEASE_COMMIT:-" + library["commit"] + "}\"" in installer
+' "$output_dir/release-bom.json" "$target_commit" "$output_dir/install.sh"
   [ "$status" -eq 0 ]
   grep -Fq "PROJECT_RELEASE_REF=\"\${PROJECT_RELEASE_REF:-$TEST_TAG}\"" "$output_dir/install.sh"
   grep -Fq "PROJECT_RELEASE_COMMIT=\"\${PROJECT_RELEASE_COMMIT:-$target_commit}\"" "$output_dir/install.sh"

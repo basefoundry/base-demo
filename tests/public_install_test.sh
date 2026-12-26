@@ -28,4 +28,13 @@ PY
 curl --fail --silent --show-error --location "$url" -o "$fixture/install.sh"
 printf '%s  %s\n' "$digest" "$fixture/install.sh" | shasum -a 256 -c -
 chmod +x "$fixture/install.sh"
-BASE_DEMO_TEST_BOOTSTRAP="$fixture/install.sh" bats "$root/tests/install_test.bats"
+# The pinned historical asset predates #323. Keep its existing smoke coverage
+# without pretending that it contains the new source-only library bootstrap.
+legacy_bash_bootstrap=0
+if [[ "$url" == https://github.com/basefoundry/base-demo/releases/download/v0.2.1/install.sh ]]; then
+  legacy_bash_bootstrap=1
+  printf 'Historical v0.2.1 installer retains #323; new library-bootstrap cases remain source/future-release gates.\n'
+fi
+BASE_DEMO_TEST_BOOTSTRAP="$fixture/install.sh" \
+  BASE_DEMO_TEST_LEGACY_BASH_BOOTSTRAP="$legacy_bash_bootstrap" \
+  bats "$root/tests/install_test.bats"

@@ -10,6 +10,10 @@ BASE_REPO_URL="${BASE_REPO_URL:-https://github.com/basefoundry/base.git}"
 WORKSPACE_DIR="${WORKSPACE_DIR:-$HOME/work}"
 BASE_DIR="${BASE_DIR:-$WORKSPACE_DIR/base}"
 PROJECT_DIR="${PROJECT_DIR:-$WORKSPACE_DIR/$PROJECT_NAME}"
+BASE_BASH_LIBS_CHECKOUT_DIR="${BASE_BASH_LIBS_CHECKOUT_DIR:-$WORKSPACE_DIR/base-bash-libs}"
+BASE_BASH_LIBS_REPO_URL="${BASE_BASH_LIBS_REPO_URL:-https://github.com/basefoundry/base-bash-libs.git}"
+BASE_BASH_LIBS_RELEASE_REF="${BASE_BASH_LIBS_RELEASE_REF:-v2.2.2}"
+BASE_BASH_LIBS_RELEASE_COMMIT="${BASE_BASH_LIBS_RELEASE_COMMIT:-1333c0e7e4c3004663cda635e04965cb9d76511d}"
 BASE_RELEASE_REF="${BASE_RELEASE_REF:-v1.10.5}"
 BASE_RELEASE_COMMIT="${BASE_RELEASE_COMMIT:-4036bdb704fcf2e3845e588f55a606f1db4e5eaf}"
 BASE_INSTALL_URL="${BASE_INSTALL_URL:-https://raw.githubusercontent.com/basefoundry/base/${BASE_RELEASE_REF}/install.sh}"
@@ -46,6 +50,8 @@ Environment:
   BASE_DIR, PROJECT_DIR, WORKSPACE_DIR
   BASE_REPO_URL, BASE_RELEASE_REF, BASE_RELEASE_COMMIT
   BASE_INSTALL_URL, BASE_INSTALL_SHA256
+  BASE_BASH_LIBS_CHECKOUT_DIR, BASE_BASH_LIBS_REPO_URL
+  BASE_BASH_LIBS_RELEASE_REF, BASE_BASH_LIBS_RELEASE_COMMIT
   PROJECT_REPO_URL, PROJECT_RELEASE_REF, PROJECT_RELEASE_COMMIT
   RUN_UPDATE_PROFILE
 EOF
@@ -122,6 +128,39 @@ verify_release_checkout() {
     fi
     log "Verified pinned $label commit $actual_commit."
 }
+
+prepare_bash_libs() {
+    local library_dir="$BASE_BASH_LIBS_CHECKOUT_DIR/lib/bash"
+
+    require_command git
+    if [[ "$DEV_MODE" == true ]]; then
+        if is_git_checkout "$BASE_BASH_LIBS_CHECKOUT_DIR"; then
+            log "Developer mode: reusing base-bash-libs checkout at '$BASE_BASH_LIBS_CHECKOUT_DIR' without pulling or switching revisions."
+            if [[ -z "${BASE_BASH_LIBS_DIR:-}" ]]; then
+                BASE_BASH_LIBS_DIR="$library_dir"
+                export BASE_BASH_LIBS_DIR
+            fi
+        else
+            log "Developer mode: preserving Base's existing library discovery; provide a base-bash-libs peer or explicit BASE_BASH_LIBS_DIR."
+        fi
+        return 0
+    fi
+
+    if is_git_checkout "$BASE_BASH_LIBS_CHECKOUT_DIR"; then
+        log "Release mode: reusing base-bash-libs checkout at '$BASE_BASH_LIBS_CHECKOUT_DIR'."
+    elif [[ -e "$BASE_BASH_LIBS_CHECKOUT_DIR" ]]; then
+        die "base-bash-libs path '$BASE_BASH_LIBS_CHECKOUT_DIR' exists but is not a Git checkout."
+    else
+        log "Cloning pinned base-bash-libs release '$BASE_BASH_LIBS_RELEASE_REF' into '$BASE_BASH_LIBS_CHECKOUT_DIR'."
+        run git clone --depth 1 --branch "$BASE_BASH_LIBS_RELEASE_REF" "$BASE_BASH_LIBS_REPO_URL" "$BASE_BASH_LIBS_CHECKOUT_DIR" || die "Failed to clone base-bash-libs release."
+        is_git_checkout "$BASE_BASH_LIBS_CHECKOUT_DIR" || die "Pinned base-bash-libs clone did not create a Git checkout at '$BASE_BASH_LIBS_CHECKOUT_DIR'."
+    fi
+    verify_release_checkout "base-bash-libs" "$BASE_BASH_LIBS_CHECKOUT_DIR" "$BASE_BASH_LIBS_RELEASE_COMMIT"
+    [[ -f "$library_dir/std/lib_std.sh" ]] || die "Pinned base-bash-libs checkout does not contain '$library_dir/std/lib_std.sh'."
+    BASE_BASH_LIBS_DIR="$library_dir"
+    export BASE_BASH_LIBS_DIR
+}
+
 
 install_or_update_base() {
     require_command git
@@ -258,6 +297,7 @@ main() {
     fi
 
     ensure_workspace || die "Workspace preparation failed."
+    prepare_bash_libs || die "Base Bash library preparation failed."
     install_or_update_base || die "Base installation failed."
     clone_or_update_project || die "$PROJECT_NAME checkout failed."
     run_project_setup || die "$PROJECT_NAME setup failed."

@@ -12,8 +12,13 @@ python3 bin/base-demo-dependencies --check --verify-refs
 python3 bin/base-demo-dependencies --get base.commit
 ```
 
-The standalone installer materializes the Base defaults so it can bootstrap
-without Python or another configuration download. The project requirement and
+The standalone installer materializes the Base and Bash-library defaults so it
+can bootstrap without Python or another configuration download. Release mode
+clones or verifies the exact selected library commit before invoking the Base
+installer and exports its `lib/bash` directory as `BASE_BASH_LIBS_DIR`. A dirty,
+divergent or non-checkout library path is rejected without reset or switching.
+The ref and full commit in the installer are checked against this input record;
+a library uptake must update both. The project requirement and
 uv lock materialize the Python wheel selection. Consistency checks reject any
 mismatch with supported inputs or the prepared BOM. CI reads the record for
 all Base and Bash-library checkouts, and for the explicit base-cli source

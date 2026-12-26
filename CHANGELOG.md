@@ -21,6 +21,13 @@ promotes this section into a dated version heading before tagging.
   documented the review-gated Base-managed uninstall preview and verification
   commands.
 
+### Fixed
+
+- Prepare and verify the supported base-bash-libs peer before invoking Base
+  setup from the release installer; preserve existing developer checkouts and
+  reject dirty or mismatched release peers without switching them (#323).
+  The historical v0.2.1 installer remains unchanged.
+
 ### Security
 
 - Refreshed demo-console development dependencies and the locked tooling graph
