@@ -43,15 +43,19 @@ The extended lane asserts:
   that saved command with exit 2.
 - `workspace test --projects healthy` executes only that selected checkout.
   Selection filters declaration order; the comma-list does not reorder tests.
-- A failing command and untrusted command are failures, no test command is a
-  skip, and missing required peers fail the aggregate. Aggregate failure exits
-  1; successful selection exits 0. `--fail-fast` skips later selected peers.
+- Schema v2 preflights every selected project before execution. An untrusted
+  command is `blocked`, trusted peers are `not_run`, and no command starts.
+  A missing required peer also prevents execution; no test command is `skipped`.
+  Once preflight passes, a delegated command error is `failed`; `--fail-fast`
+  leaves later selected peers `not_run`. Aggregate failure exits 1 and a
+  successful selection exits 0. The five count categories partition the selection.
 - Two selected aliases of one manifest are rejected (exit 2); selecting one
   alias runs the intended checkout once.
 - `workspace update --dry-run --format json` rejects a dirty checkout, a
   manifest path nested inside an ancestor Git checkout, and a default branch
   tracking the wrong upstream branch. The assertions verify the structured
-  preflight classification and that no checkout changes are made.
+  preflight classification, one `blocked` result (zero execution failures),
+  and that no checkout changes are made.
 
 Each completed assertion group prints `PASS`; fixtures are removed on success
 or exception. There is no second application stack and no host-readiness claim.
