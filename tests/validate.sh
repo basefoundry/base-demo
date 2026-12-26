@@ -872,7 +872,7 @@ find services/demo-console/dist/assets -type f -name '*.js' -print -quit | grep 
 }
 
 grep -Fq '"lockfileVersion": 3' services/demo-console/package-lock.json || {
-  printf 'demo-console package-lock.json must use the npm 10 lockfile format.\n' >&2
+  printf 'demo-console package-lock.json must use lockfileVersion 3; the format does not identify its npm generator.\n' >&2
   exit 1
 }
 
