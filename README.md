@@ -164,6 +164,11 @@ and Node 22.22.0 toolchains; Node supplies the pinned npm 10.9.4 release.
 Use `mise run frontend-install` from the repository root to reconcile only the
 frontend dependencies.
 
+Maintainers regenerate the frontend lockfile with temporary pinned npm 11.6.0,
+then use the unchanged npm 10.9.4 consumer for installation, both audits, tests
+and build. Follow the [exact generation procedure](docs/frontend-lockfile.md);
+lockfile version 3 alone does not identify the generating npm release.
+
 The default local `./tests/validate.sh` keeps the repository-local lane useful
 on machines without every language toolchain and reports explicit skips for
 missing Go or Java. The hosted full representative-environment lane sets
