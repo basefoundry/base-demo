@@ -21,6 +21,12 @@ promotes this section into a dated version heading before tagging.
   documented the review-gated Base-managed uninstall preview and verification
   commands.
 
+### Fixed
+
+- Keep release assets on an explicit mutable draft until uploaded bytes,
+  checksums and release/tag identity pass independent readback, then publish
+  that verified release ID and require an immutable response (#388).
+
 ### Security
 
 - Refreshed demo-console development dependencies and the locked tooling graph

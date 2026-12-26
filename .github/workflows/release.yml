@@ -104,7 +104,7 @@ jobs:
             --verify-dir "$RUNNER_TEMP/base-demo-release-assets"
           ./bin/base-demo-release-bom-check
 
-      - name: Create GitHub Release
+      - name: Verify uploaded draft assets and publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -116,12 +116,9 @@ jobs:
             in_release { print }
           ' CHANGELOG.md > "$notes_file"
           test -s "$notes_file"
-          gh release create "$GITHUB_REF_NAME" \
+          python3 "$GITHUB_WORKSPACE/bin/base-demo-release-publish" \
             --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "base-demo $GITHUB_REF_NAME" \
-            --notes-file "$notes_file" \
-            "$RUNNER_TEMP/base-demo-release-assets/release-bom.json" \
-            "$RUNNER_TEMP/base-demo-release-assets/release-bom.sha256" \
-            "$RUNNER_TEMP/base-demo-release-assets/install.sh" \
-            "$RUNNER_TEMP/base-demo-release-assets/install.sh.sha256"
+            --tag "$GITHUB_REF_NAME" \
+            --commit "$GITHUB_SHA" \
+            --assets "$RUNNER_TEMP/base-demo-release-assets" \
+            --notes "$notes_file"

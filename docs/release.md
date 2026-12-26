@@ -144,11 +144,56 @@ waive the minor-release bake and independent-review decision.
    an external BOM and installer pinned to the exact tag target. It checks both
    files and their SHA-256 manifests and uploads that verified artifact for the
    separate `release` job. The write-enabled job downloads and rechecks the same
-   artifact before attaching `release-bom.json`, `release-bom.sha256`,
-   `install.sh`, and `install.sh.sha256` to the GitHub Release.
+   artifact before `bin/base-demo-release-publish` creates an explicit mutable
+   draft through REST and retains its numeric ID, then uploads
+   `release-bom.json`, `release-bom.sha256`, `install.sh`, and
+   `install.sh.sha256`. The helper independently downloads all four uploaded
+   assets, compares their bytes and checksum sidecars with the verified local
+   inputs, and rechecks draft/asset identity plus the remote annotated tag's
+   exact target. Only then does it publish that same numeric release ID. The
+   publication response must retain those assets and report a stable immutable
+   release; a failed response check is not a successful publication verdict.
 6. Treat published tags and releases as immutable. Corrections require a new
    patch release; do not retag a published version or replace its release
    assets.
+
+### Uploaded-draft gate and failure handling
+
+The publisher uses the release job's existing `GITHUB_TOKEN` with
+`contents: write` and `actions: read`. Numeric draft/asset lookup, upload/readback and publication do
+not require a new PAT, repository setting, permission, or protection bypass.
+The earlier identity, annotated provenance, exact-commit compatibility and
+strict finalized-BOM checks remain prerequisites; the internal publication
+helper is not a standalone shortcut around them. The applicable release
+acceptance and minor bake must already be recorded by the release owner.
+
+`gh release create` with files but without `--draft` internally creates a
+draft, uploads, and publishes before returning. That implicit sequence provides
+no independent uploaded-byte inspection boundary. This workflow explicitly
+creates a REST draft and retains its numeric ID, verifies exactly the canonical asset names, uploaded state,
+sizes and identities, performs authenticated byte readback, and publishes only
+after those checks pass. A missing/extra/corrupt asset, download failure,
+premature published state or moved tag blocks the publication call. Replaced
+release/asset IDs or changed asset metadata during readback also fail closed.
+
+Failures before the final publish request leave the draft for attended
+inspection; the helper never deletes, replaces, retags or retries a release.
+A failure reading the publish response may mean publication already occurred:
+inspect the live state before doing anything else. Do not rerun creation or
+upload blindly, and never overwrite published assets. Authenticated read-only
+inspection can use `gh api repos/basefoundry/base-demo/releases/<release-id>`
+and `gh api repos/basefoundry/base-demo/releases/assets/<asset-id> -H
+"Accept: application/octet-stream"` redirected to a new local file. The REST
+release-by-tag endpoint describes published releases, so draft operations use
+the retained numeric release and asset IDs; no GraphQL lookup is required.
+Resolve the owning issue and repeat the applicable source/compatibility and
+artifact verification before any separately authorized retry or completion.
+
+The immediate immutable response check does not replace final public tag,
+release, four-asset/checksum and clean-installer readback. Those remain owned by
+the release issue. For v0.3.0, use #387 and the bounded no-issue/PR-review-loop
+exception recorded in #383; no independent approval is invented and no
+technical, artifact, acceptance or bake gate is waived.
 
 The provenance helper can be dry-run against a local fixture with
 `bin/base-demo-release-provenance --repo PATH --main-ref REF vX.Y.Z COMMIT`.
