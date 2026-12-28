@@ -17,6 +17,8 @@ promotes this section into a dated version heading before tagging.
 
 ### Changed
 
+- Use base-bash-libs v2.3.0 for supported dependency checks and scenarios.
+
 - Document exact npm 11.6.0 lockfile generation followed by the unchanged
   npm 10.9.4 consumer's installation, audits, tests and build; distinguish
   lockfile format version from the generator identity (#380).

@@ -16,7 +16,7 @@ python3 tests/scenarios/workspace.py \
   --base /path/to/base-v1.11.0 \
   --base-commit 1128f767332b87167e9381daf91a48b671372573 \
   --base-cli /path/to/base-cli-v0.5.1 \
-  --bash-libs /path/to/base-bash-libs-v2.2.2 \
+  --bash-libs /path/to/base-bash-libs-v2.3.0 \
   --python /path/to/base-compatible-venv/bin/python
 ```
 

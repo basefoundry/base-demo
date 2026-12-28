@@ -245,7 +245,7 @@ Those wrappers delegate to `basectl`; installing `just` or Task is not required
 for setup, validation, CI, or the baseline demo.
 
 Current source CI and installer inputs select Base v1.11.0, base-cli v0.5.1, and
-base-bash-libs v2.2.2 through `.release/supported-dependencies.json`. This differs
+base-bash-libs v2.3.0 through `.release/supported-dependencies.json`. This differs
 from the historical-release quick start above. CI verifies exact commits for
 the macOS 14 support platform on the pinned macOS 15 runner, and on Ubuntu
 24.04. The extended v1.10 scenario lane is separately
