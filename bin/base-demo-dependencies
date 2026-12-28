@@ -24,6 +24,8 @@ def check(root, rows):
         "BASE_RELEASE_REF": (":-", "v" + rows["base"]["version"]),
         "BASE_RELEASE_COMMIT": (":-", rows["base"]["commit"]),
         "BASE_INSTALL_SHA256": ("-", rows["base"]["installer_sha256"]),
+        "BASE_BASH_LIBS_RELEASE_REF": (":-", "v" + rows["base-bash-libs"]["version"]),
+        "BASE_BASH_LIBS_RELEASE_COMMIT": (":-", rows["base-bash-libs"]["commit"]),
     }
     for name, (operator, value) in bindings.items():
         if installer.count(f'{name}="${{{name}{operator}{value}}}"') != 1:

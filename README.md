@@ -96,7 +96,11 @@ in the Base repository.
 Use the verified v0.2.1 release asset. It installs **Base v1.10.0 and
 base-demo v0.2.1** at the exact commits recorded in the release BOM. Run this
 macOS quick start in a temporary directory; inspect the script before execution
-if required by your environment:
+if required by your environment. This historical asset retains [#323](https://github.com/basefoundry/base-demo/issues/323):
+it needs the BOM-pinned `base-bash-libs` peer prepared before Base setup. The
+current-source installer prepares that peer automatically; this fix is not yet
+in the published v0.2.1 bytes. See [installer inputs](docs/release.md#installer-inputs)
+for the exact dependency and safe reuse rules before using the old asset:
 
 ```bash
 bootstrap_dir="$(mktemp -d)"
@@ -130,8 +134,10 @@ into the local developer path explicitly (from the current base-demo checkout):
 BASE_DEMO_DEV_MODE=1 ./install.sh
 ```
 
-Developer mode reuses the current `base` and `base-demo` checkouts without
-automatic pulls or branch changes.
+Developer mode reuses the current `base`, `base-bash-libs`, and `base-demo`
+checkouts without automatic pulls or branch changes. An explicit
+`BASE_BASH_LIBS_DIR` remains a developer override; if the library peer is absent,
+prepare it or provide that override before invoking Base.
 
 Clone `base` and `base-demo` as peer directories:
 

@@ -74,6 +74,25 @@ access to Actions evidence during verification.
 
 ### Installer inputs
 
+Current-source release mode prepares the exact `base-bash-libs` selection from
+`.release/supported-dependencies.json` before Base installation/setup. Its default
+checkout is `$WORKSPACE_DIR/base-bash-libs`; an existing checkout must be clean at
+the selected full commit, and the expected `lib/bash/std/lib_std.sh` must exist.
+The installer exports that verified `lib/bash` path to every Base invocation.
+`BASE_BASH_LIBS_CHECKOUT_DIR` can locate the checkout elsewhere; the library
+repository/ref/commit overrides are explicit inputs and do not relax identity
+verification. Developer mode preserves existing peer checkouts and an explicit
+`BASE_BASH_LIBS_DIR`; it never clones or switches a library peer implicitly.
+
+The published v0.2.1 installer predates this fix and retains #323. For that
+historical artifact, prepare its BOM-pinned library 2.2.2 at
+`1333c0e7e4c3004663cda635e04965cb9d76511d` next to Base before running it; never
+reset or switch an existing contributor checkout to do so. The public-asset
+smoke test retains its original cases and explicitly skips only the new
+library-bootstrap cases for that exact old asset. A later public installer must
+run all those cases, and its real clean-machine install remains a release gate.
+Do not report the old asset as fixed by a source change.
+
 The current source `install.sh` release path is pinned to reviewed immutable
 inputs. These guarantees do **not** apply to the historical v0.1.0 installer.
 The README downloads the checksum-verified `v0.2.1` release asset. It installs

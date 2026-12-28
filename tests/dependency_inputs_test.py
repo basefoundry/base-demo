@@ -49,6 +49,24 @@ class InputsTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("does not match", result.stderr)
 
+    def test_installer_library_selection_drift_fails(self):
+        pins = json.loads((ROOT / ".release/supported-dependencies.json").read_text())["components"]["base-bash-libs"]
+        for name, current, replacement in (
+            ("BASE_BASH_LIBS_RELEASE_REF", "v" + pins["version"], "v0.0.0"),
+            ("BASE_BASH_LIBS_RELEASE_COMMIT", pins["commit"], "f" * 40),
+        ):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                (root / ".release").mkdir()
+                for filename in ("install.sh", "pyproject.toml", "uv.lock", ".release/release-bom.json",
+                                 ".release/supported-dependencies.json"):
+                    shutil.copyfile(ROOT / filename, root / filename)
+                installer = root / "install.sh"
+                installer.write_text(installer.read_text().replace(f"{name}:-{current}", f"{name}:-{replacement}"))
+                result = self.check(root)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"installer {name} does not match supported inputs", result.stderr)
+
     def test_github_outputs_are_only_validated_scalars(self):
         result = subprocess.run(["python3", str(ROOT / "bin/base-demo-dependencies"), "--github-output"],
                                 capture_output=True, text=True, check=True)
