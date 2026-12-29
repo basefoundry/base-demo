@@ -13,8 +13,8 @@ Run with clean exact-provider checkouts and an existing Base-compatible Python:
 
 ```bash
 python3 tests/scenarios/workspace.py \
-  --base /path/to/base-v1.11.0 \
-  --base-commit 1128f767332b87167e9381daf91a48b671372573 \
+  --base /path/to/base-v1.12.0 \
+  --base-commit d3228ef38ba8af421c84fe42c9258742d4328146 \
   --base-cli /path/to/base-cli-v0.5.1 \
   --bash-libs /path/to/base-bash-libs-v2.3.0 \
   --python /path/to/base-compatible-venv/bin/python
@@ -28,7 +28,7 @@ local runs therefore require Git 2.28 or newer, matching the hosted runner
 toolchain.
 
 For the extended v1.10 contract, select the released checkout and exact commit
-`1128f767332b87167e9381daf91a48b671372573`, and add `--candidate`.
+`d3228ef38ba8af421c84fe42c9258742d4328146`, and add `--candidate`.
 [Scenario CI](../.github/workflows/scenarios.yml) runs both lanes. This is
 repository scenario evidence, not final release BOM evidence by itself.
 
@@ -59,5 +59,5 @@ The extended lane asserts:
 
 Each completed assertion group prints `PASS`; fixtures are removed on success
 or exception. There is no second application stack and no host-readiness claim.
-See the released [workspace contract](https://github.com/basefoundry/base/blob/v1.11.0/docs/workspace-manifest.md)
+See the released [workspace contract](https://github.com/basefoundry/base/blob/v1.12.0/docs/workspace-manifest.md)
 for the authoritative API.
