@@ -17,6 +17,8 @@ promotes this section into a dated version heading before tagging.
 
 ### Changed
 
+- Use Base v1.12.0 for the installer, supported dependency checks and scenarios.
+
 - Use base-bash-libs v2.3.0 for supported dependency checks and scenarios.
 
 - Document exact npm 11.6.0 lockfile generation followed by the unchanged
